@@ -68,13 +68,15 @@ function CanvasWatcher({
 
   useEffect(() => {
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    const PAUSE_MS = 8000; // capture 8 s after the last change
+    const PAUSE_MS = 5000; // capture 5 s after the last change
 
     const capture = async () => {
       const shapes = editor.getCurrentPageShapes();
-      if (shapes.length === 0) return;
+      if (shapes.length === 0) {
+        onScanningChangeRef.current(false);
+        return;
+      }
 
-      onScanningChangeRef.current(true);
       try {
         const { blob } = await editor.toImage(shapes, {
           format: "jpeg",
@@ -96,6 +98,7 @@ function CanvasWatcher({
 
     const scheduleCapture = () => {
       if (debounceTimer) clearTimeout(debounceTimer);
+      onScanningChangeRef.current(true);
       debounceTimer = setTimeout(capture, PAUSE_MS);
     };
 
