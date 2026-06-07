@@ -275,11 +275,23 @@ function StudentJoinView() {
   const [nameInput, setNameInput] = useState("");
 
   const [captureCount, setCaptureCount] = useState(0);
-  const [isScanning, setIsScanning] = useState(false);
   const analyzeScreen = useAnalyzeScreen();
   const chat = useChat(sessionId || undefined, studentId);
   const bottomRef = useRef<HTMLDivElement>(null);
   const obsBottomRef = useRef<HTMLDivElement>(null);
+
+  // Refs for scanning indicator — avoids React state updates that would re-render
+  // the whole component (and potentially disturb the tldraw canvas) on every capture tick.
+  const scannerLineRef = useRef<HTMLDivElement>(null);
+  const analyzeIndicatorRef = useRef<HTMLSpanElement>(null);
+  const handleScanningChange = useCallback((scanning: boolean) => {
+    if (scannerLineRef.current) {
+      scannerLineRef.current.style.opacity = scanning ? "1" : "0";
+    }
+    if (analyzeIndicatorRef.current) {
+      analyzeIndicatorRef.current.style.display = scanning ? "flex" : "none";
+    }
+  }, []);
 
   // Fetch session question for display
   const { data: sessionData } = useGetSessionStudents(sessionId, {
@@ -433,7 +445,7 @@ function StudentJoinView() {
         <div className="flex-1 relative">
           <div className="absolute inset-0">
             <Tldraw persistenceKey={`wraith-board-${sessionId}-${studentId}`}>
-              <CanvasWatcher onCapture={handleCapture} onScanningChange={setIsScanning} />
+              <CanvasWatcher onCapture={handleCapture} onScanningChange={handleScanningChange} />
             </Tldraw>
           </div>
           {!isActive && (
@@ -444,7 +456,7 @@ function StudentJoinView() {
               </div>
             </div>
           )}
-          {isScanning && <div className="scanner-line" />}
+          <div ref={scannerLineRef} className="scanner-line" style={{ opacity: 0 }} />
         </div>
 
         <div className="w-[320px] border-l border-border flex flex-col bg-card shrink-0">
@@ -455,12 +467,10 @@ function StudentJoinView() {
                 <Eye className="w-3.5 h-3.5 text-primary" />
                 <span className="text-xs font-medium">WRAITH Sees</span>
               </div>
-              {isScanning && (
-                <span className="text-[10px] text-primary animate-pulse flex items-center gap-1">
-                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                  Analyzing…
-                </span>
-              )}
+              <span ref={analyzeIndicatorRef} className="text-[10px] text-primary animate-pulse items-center gap-1" style={{ display: "none" }}>
+                <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                Analyzing…
+              </span>
             </div>
             <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 min-h-0" ref={obsBottomRef}>
               {observations.length === 0 ? (

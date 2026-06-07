@@ -1,1 +1,1 @@
-- [tldraw 5.x canvas export API](tldraw-export-api.md) — `editor.toImage(shapes, opts)` is the correct method; `exportToBlob` does not exist in v5.
+- [tldraw re-render fix](tldraw-rerender.md) — never use React state for scanning/indicator toggles inside the student board; use DOM refs to avoid re-rendering tldraw.
