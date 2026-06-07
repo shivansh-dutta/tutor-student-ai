@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "WRAITH"
+version = "1.0.0"
+id = "artifacts/wraith"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20364
+
+[services.development]
+run = "pnpm --filter @workspace/wraith run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/wraith", "run", "build" ]
+publicDir = "artifacts/wraith/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20364"
+BASE_PATH = "/"

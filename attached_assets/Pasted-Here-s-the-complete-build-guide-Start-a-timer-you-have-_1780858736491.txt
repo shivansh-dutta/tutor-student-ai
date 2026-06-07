@@ -1,0 +1,521 @@
+Here's the complete build guide. Start a timer — you have ~3 hours.
+
+---
+
+## WRAITH — Complete Build Guide
+
+**Core loop:** Browser captures your screen → Claude Vision analyzes it every 30s → Perseus indexes the descriptions → when you ask a question, Perseus retrieves relevant past moments → Claude synthesizes a full answer with zero context from you.
+
+---
+
+## Architecture
+
+```
+Browser (getDisplayMedia API)
+  └─► Screenshot every 30s → base64
+        └─► /api/analyze (Next.js route)
+              ├─► Claude Vision → "user is debugging auth middleware, error on line 47..."
+              └─► Perseus.index(description, timestamp)
+
+User types: "why isn't this working?"
+  └─► /api/ask
+        ├─► Perseus.search("why isn't this working") → top 5 relevant past moments
+        └─► Claude: "Based on what I've seen — you're stuck on X because Y..."
+```
+
+---
+
+## Step 1: Replit Setup (5 min)
+
+Create a new Replit → select **Next.js** template.
+
+In the Replit Secrets panel, add:
+```
+ANTHROPIC_API_KEY=your_key_here
+```
+
+Install dependencies in Replit's shell:
+```bash
+npm install @anthropic-ai/sdk
+```
+
+Get your Perseus docs/package from the sponsor table and install it too. The integration point is clearly marked below — swap in their actual API.
+
+---
+
+## Step 2: Project Structure
+
+```
+app/
+  page.tsx                  ← main UI
+  api/
+    analyze/route.ts        ← receives screenshots, calls Vision, indexes
+    ask/route.ts            ← Q&A endpoint
+    context/route.ts        ← returns current known context (for UI display)
+lib/
+  perseus.ts                ← Perseus wrapper
+  claude.ts                 ← Anthropic client
+  context-store.ts          ← in-memory session store
+components/
+  ScreenCapture.tsx         ← browser getDisplayMedia + polling
+  ContextFeed.tsx           ← live "what Wraith sees" sidebar
+  ChatInterface.tsx         ← ask questions
+```
+
+---
+
+## Step 3: Perseus Integration Layer
+
+Create [`lib/perseus.ts`](lib/perseus.ts):
+
+```typescript
+// ── REPLACE THIS WITH ACTUAL PERSEUS IMPORT ──
+// import { Perseus } from 'perseus'  ← get exact import from sponsor
+// const index = new Perseus()
+
+// This interface is what WRAITH needs from Perseus:
+interface PerseusEntry {
+  id: string
+  text: string          // Claude's description of what it saw
+  metadata: {
+    timestamp: number
+    activity: string    // "debugging", "writing", "browsing"
+  }
+}
+
+// Thin wrapper — swap internals for real Perseus API
+class WraithIndex {
+  private entries: PerseusEntry[] = []  // fallback if Perseus not ready yet
+
+  async add(entry: PerseusEntry) {
+    // Perseus: await index.upsert({ id: entry.id, text: entry.text, ...entry.metadata })
+    this.entries.push(entry)
+  }
+
+  async search(query: string, topK = 5): Promise<PerseusEntry[]> {
+    // Perseus: return await index.query({ text: query, topK })
+    // Fallback: return recent entries
+    return this.entries.slice(-topK)
+  }
+
+  async getAll(): Promise<PerseusEntry[]> {
+    return this.entries
+  }
+}
+
+export const wraith = new WraithIndex()
+```
+
+**Why this structure matters for judges:** Perseus slot is explicit. You can show them the file and say "Perseus does the semantic retrieval here — it finds the moment 8 minutes ago when I was debugging auth, not just the last screenshot."
+
+---
+
+## Step 4: Context Store
+
+Create [`lib/context-store.ts`](lib/context-store.ts):
+
+```typescript
+export interface ContextSnapshot {
+  id: string
+  timestamp: number
+  description: string       // what Claude Vision saw
+  activity: string          // inferred activity type
+  raw_text?: string         // any text Claude could read on screen
+}
+
+// In-memory for hackathon — good enough for demo
+const snapshots: ContextSnapshot[] = []
+
+export function addSnapshot(s: ContextSnapshot) {
+  snapshots.push(s)
+  // Keep last 40 (20 minutes at 30s intervals)
+  if (snapshots.length > 40) snapshots.shift()
+}
+
+export function getSnapshots() {
+  return snapshots
+}
+
+export function getRecentContext(n = 5) {
+  return snapshots.slice(-n)
+}
+```
+
+---
+
+## Step 5: Claude Client
+
+Create [`lib/claude.ts`](lib/claude.ts):
+
+```typescript
+import Anthropic from '@anthropic-ai/sdk'
+
+export const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY!
+})
+
+export async function analyzeScreenshot(base64Image: string): Promise<{
+  description: string
+  activity: string
+  visible_text: string
+}> {
+  const response = await anthropic.messages.create({
+    model: 'claude-haiku-4-5-20251001',  // fast + cheap for polling
+    max_tokens: 300,
+    messages: [{
+      role: 'user',
+      content: [
+        {
+          type: 'image',
+          source: { type: 'base64', media_type: 'image/jpeg', data: base64Image }
+        },
+        {
+          type: 'text',
+          text: `Analyze this screenshot of a developer's screen. Return JSON:
+{
+  "description": "1-2 sentence summary of what they're doing and what's visible",
+  "activity": "one of: coding|debugging|browsing|reading|terminal|other",
+  "visible_text": "any important code, error messages, or text visible (max 200 chars)"
+}
+Only return the JSON, nothing else.`
+        }
+      ]
+    }]
+  })
+
+  try {
+    return JSON.parse((response.content[0] as any).text)
+  } catch {
+    return { description: 'Screen activity', activity: 'other', visible_text: '' }
+  }
+}
+
+export async function answerWithContext(
+  question: string,
+  contextSnippets: string[]
+): Promise<string> {
+  const contextBlock = contextSnippets
+    .map((s, i) => `[Context ${i + 1}]: ${s}`)
+    .join('\n\n')
+
+  const response = await anthropic.messages.create({
+    model: 'claude-sonnet-4-6',  // smarter model for answers
+    max_tokens: 500,
+    messages: [{
+      role: 'user',
+      content: `You are WRAITH, an ambient AI that has been silently watching a developer's screen.
+You have observed the following over the past session:
+
+${contextBlock}
+
+The developer just asked (WITHOUT providing any additional context, because you already know):
+"${question}"
+
+Answer as if you were a senior engineer who has been sitting next to them and watching everything.
+Be specific — reference what you actually saw. Be concise but complete.`
+    }]
+  })
+
+  return (response.content[0] as any).text
+}
+```
+
+---
+
+## Step 6: API Routes
+
+Create [`app/api/analyze/route.ts`](app/api/analyze/route.ts):
+
+```typescript
+import { NextRequest, NextResponse } from 'next/server'
+import { analyzeScreenshot } from '@/lib/claude'
+import { addSnapshot } from '@/lib/context-store'
+import { wraith } from '@/lib/perseus'
+import { randomUUID } from 'crypto'
+
+export async function POST(req: NextRequest) {
+  const { image } = await req.json()  // base64 jpeg
+
+  const analysis = await analyzeScreenshot(image)
+
+  const snapshot = {
+    id: randomUUID(),
+    timestamp: Date.now(),
+    description: analysis.description,
+    activity: analysis.activity,
+    raw_text: analysis.visible_text
+  }
+
+  addSnapshot(snapshot)
+
+  // Index into Perseus for semantic retrieval
+  await wraith.add({
+    id: snapshot.id,
+    text: `${analysis.description} | Visible: ${analysis.visible_text}`,
+    metadata: {
+      timestamp: snapshot.timestamp,
+      activity: analysis.activity
+    }
+  })
+
+  return NextResponse.json({ ok: true, snapshot })
+}
+```
+
+Create [`app/api/ask/route.ts`](app/api/ask/route.ts):
+
+```typescript
+import { NextRequest, NextResponse } from 'next/server'
+import { answerWithContext } from '@/lib/claude'
+import { wraith } from '@/lib/perseus'
+
+export async function POST(req: NextRequest) {
+  const { question } = await req.json()
+
+  // Perseus retrieves the most relevant past moments semantically
+  const relevantEntries = await wraith.search(question, 6)
+
+  const contextSnippets = relevantEntries.map(e =>
+    `[${new Date(e.metadata.timestamp).toLocaleTimeString()}] ${e.text}`
+  )
+
+  const answer = await answerWithContext(question, contextSnippets)
+
+  return NextResponse.json({ answer, context_used: contextSnippets })
+}
+```
+
+Create [`app/api/context/route.ts`](app/api/context/route.ts):
+
+```typescript
+import { NextResponse } from 'next/server'
+import { getSnapshots } from '@/lib/context-store'
+
+export async function GET() {
+  return NextResponse.json({ snapshots: getSnapshots().slice(-10) })
+}
+```
+
+---
+
+## Step 7: Screen Capture Component
+
+Create [`components/ScreenCapture.tsx`](components/ScreenCapture.tsx):
+
+```tsx
+'use client'
+import { useEffect, useRef, useState } from 'react'
+
+export function ScreenCapture({ onSnapshot }: { onSnapshot: (desc: string) => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [active, setActive] = useState(false)
+  const [status, setStatus] = useState('idle')
+
+  async function start() {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 1 }
+    })
+    videoRef.current!.srcObject = stream
+    videoRef.current!.play()
+    setActive(true)
+    setStatus('watching...')
+    startCapturing()
+  }
+
+  function startCapturing() {
+    setInterval(async () => {
+      if (!videoRef.current) return
+
+      const canvas = document.createElement('canvas')
+      canvas.width = 1280
+      canvas.height = 720
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(videoRef.current, 0, 0, 1280, 720)
+
+      // Compress aggressively — this is for AI analysis not display
+      const base64 = canvas.toDataURL('image/jpeg', 0.5).split(',')[1]
+
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: base64 })
+      })
+      const data = await res.json()
+      if (data.snapshot) {
+        onSnapshot(data.snapshot.description)
+        setStatus(`last seen: ${data.snapshot.activity}`)
+      }
+    }, 30000)  // every 30 seconds
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <video ref={videoRef} className="hidden" muted />
+      {!active ? (
+        <button
+          onClick={start}
+          className="px-4 py-2 bg-purple-600 rounded-lg text-white font-semibold hover:bg-purple-500"
+        >
+          Activate WRAITH
+        </button>
+      ) : (
+        <div className="flex items-center gap-2 text-green-400 text-sm">
+          <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+          {status}
+        </div>
+      )}
+    </div>
+  )
+}
+```
+
+---
+
+## Step 8: Main UI
+
+Replace [`app/page.tsx`](app/page.tsx):
+
+```tsx
+'use client'
+import { useState, useEffect, useRef } from 'react'
+import { ScreenCapture } from '@/components/ScreenCapture'
+
+interface Message { role: 'user' | 'wraith'; text: string; context?: string[] }
+
+export default function Home() {
+  const [messages, setMessages] = useState<Message[]>([])
+  const [input, setInput] = useState('')
+  const [contextFeed, setContextFeed] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
+  const bottomRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages])
+
+  function onSnapshot(desc: string) {
+    setContextFeed(prev => [`${new Date().toLocaleTimeString()} — ${desc}`, ...prev.slice(0, 9)])
+  }
+
+  async function ask() {
+    if (!input.trim()) return
+    const q = input
+    setInput('')
+    setMessages(prev => [...prev, { role: 'user', text: q }])
+    setLoading(true)
+
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: q })
+    })
+    const data = await res.json()
+    setMessages(prev => [...prev, { role: 'wraith', text: data.answer, context: data.context_used }])
+    setLoading(false)
+  }
+
+  return (
+    <div className="flex h-screen bg-black text-white font-mono">
+      {/* Left: Context Feed */}
+      <div className="w-72 border-r border-gray-800 flex flex-col p-4 gap-3">
+        <div className="text-purple-400 font-bold text-sm tracking-widest">WRAITH</div>
+        <div className="text-xs text-gray-500">ambient context agent</div>
+        <ScreenCapture onSnapshot={onSnapshot} />
+        <div className="text-xs text-gray-500 mt-4 tracking-wider">WHAT I SEE</div>
+        <div className="flex flex-col gap-2 overflow-y-auto flex-1">
+          {contextFeed.length === 0 && (
+            <div className="text-xs text-gray-700 italic">nothing yet — activate wraith</div>
+          )}
+          {contextFeed.map((c, i) => (
+            <div key={i} className={`text-xs p-2 rounded border border-gray-800 ${i === 0 ? 'text-gray-300' : 'text-gray-600'}`}>
+              {c}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Right: Chat */}
+      <div className="flex-1 flex flex-col">
+        <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
+          {messages.length === 0 && (
+            <div className="text-gray-700 text-sm mt-20 text-center">
+              activate wraith, then just ask.<br />
+              <span className="text-purple-800">no context needed. it already knows.</span>
+            </div>
+          )}
+          {messages.map((m, i) => (
+            <div key={i} className={`flex flex-col gap-1 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+              <div className={`max-w-xl px-4 py-3 rounded-lg text-sm leading-relaxed ${
+                m.role === 'user'
+                  ? 'bg-gray-900 text-gray-200'
+                  : 'bg-purple-950 border border-purple-800 text-purple-100'
+              }`}>
+                {m.text}
+              </div>
+              {m.context && m.context.length > 0 && (
+                <div className="text-xs text-gray-700 max-w-xl">
+                  retrieved {m.context.length} context moments via Perseus
+                </div>
+              )}
+            </div>
+          ))}
+          {loading && (
+            <div className="flex items-center gap-2 text-purple-600 text-sm">
+              <span className="animate-pulse">▋</span> wraith is thinking...
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Input */}
+        <div className="p-4 border-t border-gray-800">
+          <div className="flex gap-2">
+            <input
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && ask()}
+              placeholder="just ask. no context needed."
+              className="flex-1 bg-gray-900 border border-gray-800 rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-purple-700 text-white"
+            />
+            <button
+              onClick={ask}
+              disabled={loading}
+              className="px-4 py-2 bg-purple-700 rounded-lg text-sm hover:bg-purple-600 disabled:opacity-40"
+            >
+              ask
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+```
+
+---
+
+## Hour-by-Hour Plan
+
+| Time | Task |
+|------|------|
+| **0:00–0:20** | Create Replit Next.js project, install deps, add API key |
+| **0:20–0:50** | Build `lib/` files (claude.ts, context-store.ts, perseus.ts) |
+| **0:50–1:30** | Build all 3 API routes, test analyze endpoint with a test image |
+| **1:30–2:00** | ScreenCapture component working end-to-end |
+| **2:00–2:30** | Full UI assembled, test full loop locally |
+| **2:30–2:50** | Swap in real Perseus API from sponsor docs |
+| **2:50–3:00** | Demo rehearsal — 5 min of coding → ask question → land the moment |
+
+---
+
+## The Demo Script (memorize this)
+
+1. Open WRAITH, click **Activate**, share your screen
+2. Say: *"WRAITH is now watching. I'm going to code for a few minutes without telling it anything."*
+3. Open VS Code on Replit, work on any code, hit a bug
+4. Switch to WRAITH tab. Show the left panel — judges see the context feed building up
+5. Type: *"why isn't this working?"* — **no context, no code pasted**
+6. WRAITH answers with exact reference to what it saw
+7. Point at the bottom: *"Perseus retrieved these 6 context moments semantically — it didn't just grab the last screenshot, it found the relevant ones"*
+
+That's your win.
