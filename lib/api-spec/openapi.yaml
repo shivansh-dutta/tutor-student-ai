@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: wraith
+    description: WRAITH ambient screen context operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /wraith/analyze:
+    post:
+      operationId: analyzeScreen
+      tags: [wraith]
+      summary: Analyze a screenshot
+      description: Receives a base64 screenshot, analyzes it with Gemini Vision, and stores context
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScreenshotInput"
+      responses:
+        "200":
+          description: Analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyzeResult"
+
+  /wraith/ask:
+    post:
+      operationId: askWraith
+      tags: [wraith]
+      summary: Ask WRAITH a question
+      description: Retrieves relevant context moments and synthesizes an answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskInput"
+      responses:
+        "200":
+          description: Answer with context used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AskResult"
+
+  /wraith/context:
+    get:
+      operationId: getWraithContext
+      tags: [wraith]
+      summary: Get recent context snapshots
+      description: Returns the last 10 context snapshots WRAITH has observed
+      responses:
+        "200":
+          description: Recent snapshots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContextResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +91,72 @@ components:
       required:
         - status
 
+    ScreenshotInput:
+      type: object
+      required:
+        - image
+      properties:
+        image:
+          type: string
+          description: Base64-encoded JPEG image data
+
+    Snapshot:
+      type: object
+      required:
+        - id
+        - timestamp
+        - description
+        - activity
+      properties:
+        id:
+          type: string
+        timestamp:
+          type: number
+        description:
+          type: string
+        activity:
+          type: string
+        raw_text:
+          type: ["string", "null"]
+
+    AnalyzeResult:
+      type: object
+      required:
+        - ok
+        - snapshot
+      properties:
+        ok:
+          type: boolean
+        snapshot:
+          $ref: "#/components/schemas/Snapshot"
+
+    AskInput:
+      type: object
+      required:
+        - question
+      properties:
+        question:
+          type: string
+
+    AskResult:
+      type: object
+      required:
+        - answer
+        - context_used
+      properties:
+        answer:
+          type: string
+        context_used:
+          type: array
+          items:
+            type: string
+
+    ContextResult:
+      type: object
+      required:
+        - snapshots
+      properties:
+        snapshots:
+          type: array
+          items:
+            $ref: "#/components/schemas/Snapshot"
