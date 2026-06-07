@@ -24,8 +24,12 @@ import type {
   AskInput,
   AskResult,
   ContextResult,
+  CreateSessionInput,
+  CreateSessionResult,
   HealthStatus,
-  ScreenshotInput
+  ResolveResult,
+  ScreenshotInput,
+  StudentsResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -339,4 +343,227 @@ export function useGetWraithContext<TData = Awaited<ReturnType<typeof getWraithC
 
 
 
+
+export const getCreateSessionUrl = () => {
+
+
+
+
+  return `/api/wraith/session`
+}
+
+/**
+ * Teacher creates a session with a question; returns a 6-character session code
+ * @summary Create a new classroom session
+ */
+export const createSession = async (createSessionInput: CreateSessionInput, options?: RequestInit): Promise<CreateSessionResult> => {
+
+  return customFetch<CreateSessionResult>(getCreateSessionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createSessionInput,)
+  }
+);}
+
+
+
+
+export const getCreateSessionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,{data: BodyType<CreateSessionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,{data: BodyType<CreateSessionInput>}, TContext> => {
+
+const mutationKey = ['createSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSession>>, {data: BodyType<CreateSessionInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSession(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createSession>>>
+    export type CreateSessionMutationBody = BodyType<CreateSessionInput>
+    export type CreateSessionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a new classroom session
+ */
+export const useCreateSession = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSession>>, TError,{data: BodyType<CreateSessionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createSession>>,
+        TError,
+        {data: BodyType<CreateSessionInput>},
+        TContext
+      > => {
+      return useMutation(getCreateSessionMutationOptions(options));
+    }
+
+export const getGetSessionStudentsUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/wraith/session/${sessionId}/students`
+}
+
+/**
+ * Returns real-time status for each student including activity, confusion signals, and stuck flag
+ * @summary Get all students in a session
+ */
+export const getSessionStudents = async (sessionId: string, options?: RequestInit): Promise<StudentsResult> => {
+
+  return customFetch<StudentsResult>(getGetSessionStudentsUrl(sessionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSessionStudentsQueryKey = (sessionId: string,) => {
+    return [
+    `/api/wraith/session/${sessionId}/students`
+    ] as const;
+    }
+
+
+export const getGetSessionStudentsQueryOptions = <TData = Awaited<ReturnType<typeof getSessionStudents>>, TError = ErrorType<unknown>>(sessionId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSessionStudents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSessionStudentsQueryKey(sessionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSessionStudents>>> = ({ signal }) => getSessionStudents(sessionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sessionId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSessionStudents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSessionStudentsQueryResult = NonNullable<Awaited<ReturnType<typeof getSessionStudents>>>
+export type GetSessionStudentsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get all students in a session
+ */
+
+export function useGetSessionStudents<TData = Awaited<ReturnType<typeof getSessionStudents>>, TError = ErrorType<unknown>>(
+ sessionId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSessionStudents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSessionStudentsQueryOptions(sessionId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getResolveStudentUrl = (sessionId: string,
+    studentId: string,) => {
+
+
+
+
+  return `/api/wraith/session/${sessionId}/students/${studentId}/resolve`
+}
+
+/**
+ * Clears the stuck flag for a student until they trigger a new one
+ * @summary Mark a student as addressed
+ */
+export const resolveStudent = async (sessionId: string,
+    studentId: string, options?: RequestInit): Promise<ResolveResult> => {
+
+  return customFetch<ResolveResult>(getResolveStudentUrl(sessionId,studentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getResolveStudentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveStudent>>, TError,{sessionId: string;studentId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveStudent>>, TError,{sessionId: string;studentId: string}, TContext> => {
+
+const mutationKey = ['resolveStudent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveStudent>>, {sessionId: string;studentId: string}> = (props) => {
+          const {sessionId,studentId} = props ?? {};
+
+          return  resolveStudent(sessionId,studentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveStudentMutationResult = NonNullable<Awaited<ReturnType<typeof resolveStudent>>>
+
+    export type ResolveStudentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark a student as addressed
+ */
+export const useResolveStudent = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveStudent>>, TError,{sessionId: string;studentId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveStudent>>,
+        TError,
+        {sessionId: string;studentId: string},
+        TContext
+      > => {
+      return useMutation(getResolveStudentMutationOptions(options));
+    }
 

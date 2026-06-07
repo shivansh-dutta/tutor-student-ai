@@ -8,4 +8,8 @@
 
 export interface AskInput {
   question: string;
+  /** Session to search (omit for legacy mode) */
+  sessionId?: string;
+  /** Scope to a specific student (omit for whole class) */
+  studentId?: string;
 }

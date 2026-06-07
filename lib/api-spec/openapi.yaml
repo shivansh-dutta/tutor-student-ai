@@ -81,6 +81,71 @@ paths:
               schema:
                 $ref: "#/components/schemas/ContextResult"
 
+  /wraith/session:
+    post:
+      operationId: createSession
+      tags: [wraith]
+      summary: Create a new classroom session
+      description: Teacher creates a session with a question; returns a 6-character session code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSessionInput"
+      responses:
+        "200":
+          description: Created session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateSessionResult"
+
+  /wraith/session/{sessionId}/students:
+    get:
+      operationId: getSessionStudents
+      tags: [wraith]
+      summary: Get all students in a session
+      description: Returns real-time status for each student including activity, confusion signals, and stuck flag
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Student statuses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentsResult"
+
+  /wraith/session/{sessionId}/students/{studentId}/resolve:
+    post:
+      operationId: resolveStudent
+      tags: [wraith]
+      summary: Mark a student as addressed
+      description: Clears the stuck flag for a student until they trigger a new one
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolveResult"
+
 components:
   schemas:
     HealthStatus:
@@ -103,6 +168,15 @@ components:
           type: string
           description: MIME type of the image
           default: "image/jpeg"
+        sessionId:
+          type: string
+          description: Session code (omit for legacy single-student mode)
+        studentId:
+          type: string
+          description: Student identifier within the session
+        studentName:
+          type: string
+          description: Display name of the student
 
     Snapshot:
       type: object
@@ -121,6 +195,8 @@ components:
         activity:
           type: string
         raw_text:
+          type: ["string", "null"]
+        confusion_signals:
           type: ["string", "null"]
 
     AnalyzeResult:
@@ -141,6 +217,12 @@ components:
       properties:
         question:
           type: string
+        sessionId:
+          type: string
+          description: Session to search (omit for legacy mode)
+        studentId:
+          type: string
+          description: Scope to a specific student (omit for whole class)
 
     AskResult:
       type: object
@@ -164,3 +246,78 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Snapshot"
+
+    CreateSessionInput:
+      type: object
+      required:
+        - question
+      properties:
+        question:
+          type: string
+          description: The problem or question students are working on
+
+    CreateSessionResult:
+      type: object
+      required:
+        - sessionId
+        - question
+      properties:
+        sessionId:
+          type: string
+          description: 6-character session code
+        question:
+          type: string
+
+    StudentStatus:
+      type: object
+      required:
+        - studentId
+        - name
+        - activity
+        - lastActive
+        - observationCount
+        - isStuck
+        - resolved
+      properties:
+        studentId:
+          type: string
+        name:
+          type: string
+        activity:
+          type: string
+        lastObservation:
+          type: ["string", "null"]
+        confusionSignals:
+          type: ["string", "null"]
+        isStuck:
+          type: boolean
+        resolved:
+          type: boolean
+        lastActive:
+          type: number
+        observationCount:
+          type: number
+
+    StudentsResult:
+      type: object
+      required:
+        - sessionId
+        - question
+        - students
+      properties:
+        sessionId:
+          type: string
+        question:
+          type: string
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentStatus"
+
+    ResolveResult:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean

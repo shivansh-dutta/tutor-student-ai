@@ -25,7 +25,10 @@ export const analyzeScreenBodyMimeTypeDefault = `image/jpeg`;
 
 export const AnalyzeScreenBody = zod.object({
   "image": zod.string().describe('Base64-encoded image data'),
-  "mimeType": zod.string().default(analyzeScreenBodyMimeTypeDefault).describe('MIME type of the image')
+  "mimeType": zod.string().default(analyzeScreenBodyMimeTypeDefault).describe('MIME type of the image'),
+  "sessionId": zod.string().optional().describe('Session code (omit for legacy single-student mode)'),
+  "studentId": zod.string().optional().describe('Student identifier within the session'),
+  "studentName": zod.string().optional().describe('Display name of the student')
 })
 
 export const AnalyzeScreenResponse = zod.object({
@@ -35,7 +38,8 @@ export const AnalyzeScreenResponse = zod.object({
   "timestamp": zod.number(),
   "description": zod.string(),
   "activity": zod.string(),
-  "raw_text": zod.string().nullish()
+  "raw_text": zod.string().nullish(),
+  "confusion_signals": zod.string().nullish()
 })
 })
 
@@ -45,7 +49,9 @@ export const AnalyzeScreenResponse = zod.object({
  * @summary Ask WRAITH a question
  */
 export const AskWraithBody = zod.object({
-  "question": zod.string()
+  "question": zod.string(),
+  "sessionId": zod.string().optional().describe('Session to search (omit for legacy mode)'),
+  "studentId": zod.string().optional().describe('Scope to a specific student (omit for whole class)')
 })
 
 export const AskWraithResponse = zod.object({
@@ -64,8 +70,62 @@ export const GetWraithContextResponse = zod.object({
   "timestamp": zod.number(),
   "description": zod.string(),
   "activity": zod.string(),
-  "raw_text": zod.string().nullish()
+  "raw_text": zod.string().nullish(),
+  "confusion_signals": zod.string().nullish()
 }))
+})
+
+
+/**
+ * Teacher creates a session with a question; returns a 6-character session code
+ * @summary Create a new classroom session
+ */
+export const CreateSessionBody = zod.object({
+  "question": zod.string().describe('The problem or question students are working on')
+})
+
+export const CreateSessionResponse = zod.object({
+  "sessionId": zod.string().describe('6-character session code'),
+  "question": zod.string()
+})
+
+
+/**
+ * Returns real-time status for each student including activity, confusion signals, and stuck flag
+ * @summary Get all students in a session
+ */
+export const GetSessionStudentsParams = zod.object({
+  "sessionId": zod.coerce.string()
+})
+
+export const GetSessionStudentsResponse = zod.object({
+  "sessionId": zod.string(),
+  "question": zod.string(),
+  "students": zod.array(zod.object({
+  "studentId": zod.string(),
+  "name": zod.string(),
+  "activity": zod.string(),
+  "lastObservation": zod.string().nullish(),
+  "confusionSignals": zod.string().nullish(),
+  "isStuck": zod.boolean(),
+  "resolved": zod.boolean(),
+  "lastActive": zod.number(),
+  "observationCount": zod.number()
+}))
+})
+
+
+/**
+ * Clears the stuck flag for a student until they trigger a new one
+ * @summary Mark a student as addressed
+ */
+export const ResolveStudentParams = zod.object({
+  "sessionId": zod.coerce.string(),
+  "studentId": zod.coerce.string()
+})
+
+export const ResolveStudentResponse = zod.object({
+  "ok": zod.boolean()
 })
 
 

@@ -14,6 +14,12 @@ export interface ScreenshotInput {
   image: string;
   /** MIME type of the image */
   mimeType?: string;
+  /** Session code (omit for legacy single-student mode) */
+  sessionId?: string;
+  /** Student identifier within the session */
+  studentId?: string;
+  /** Display name of the student */
+  studentName?: string;
 }
 
 export interface Snapshot {
@@ -23,6 +29,8 @@ export interface Snapshot {
   activity: string;
   /** @nullable */
   raw_text?: string | null;
+  /** @nullable */
+  confusion_signals?: string | null;
 }
 
 export interface AnalyzeResult {
@@ -32,6 +40,10 @@ export interface AnalyzeResult {
 
 export interface AskInput {
   question: string;
+  /** Session to search (omit for legacy mode) */
+  sessionId?: string;
+  /** Scope to a specific student (omit for whole class) */
+  studentId?: string;
 }
 
 export interface AskResult {
@@ -41,5 +53,40 @@ export interface AskResult {
 
 export interface ContextResult {
   snapshots: Snapshot[];
+}
+
+export interface CreateSessionInput {
+  /** The problem or question students are working on */
+  question: string;
+}
+
+export interface CreateSessionResult {
+  /** 6-character session code */
+  sessionId: string;
+  question: string;
+}
+
+export interface StudentStatus {
+  studentId: string;
+  name: string;
+  activity: string;
+  /** @nullable */
+  lastObservation?: string | null;
+  /** @nullable */
+  confusionSignals?: string | null;
+  isStuck: boolean;
+  resolved: boolean;
+  lastActive: number;
+  observationCount: number;
+}
+
+export interface StudentsResult {
+  sessionId: string;
+  question: string;
+  students: StudentStatus[];
+}
+
+export interface ResolveResult {
+  ok: boolean;
 }
 

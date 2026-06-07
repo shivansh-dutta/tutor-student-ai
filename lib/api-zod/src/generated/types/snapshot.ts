@@ -13,4 +13,6 @@ export interface Snapshot {
   activity: string;
   /** @nullable */
   raw_text?: string | null;
+  /** @nullable */
+  confusion_signals?: string | null;
 }

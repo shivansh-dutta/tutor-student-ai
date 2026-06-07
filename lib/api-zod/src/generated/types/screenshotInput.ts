@@ -11,4 +11,10 @@ export interface ScreenshotInput {
   image: string;
   /** MIME type of the image */
   mimeType?: string;
+  /** Session code (omit for legacy single-student mode) */
+  sessionId?: string;
+  /** Student identifier within the session */
+  studentId?: string;
+  /** Display name of the student */
+  studentName?: string;
 }
