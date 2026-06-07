@@ -59,6 +59,9 @@ function CanvasWatcher({ onCapture }: { onCapture: (base64: string) => void }) {
   useEffect(() => { onCaptureRef.current = onCapture; }, [onCapture]);
 
   useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const PAUSE_MS = 8000; // capture 8 s after the last change
+
     const capture = async () => {
       const shapes = editor.getCurrentPageShapes();
       if (shapes.length === 0) return;
@@ -80,12 +83,17 @@ function CanvasWatcher({ onCapture }: { onCapture: (base64: string) => void }) {
       }
     };
 
-    // Initial capture after a short delay, then every 5 seconds
-    const initial = setTimeout(capture, 2000);
-    const interval = setInterval(capture, 5000);
+    const scheduleCapture = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(capture, PAUSE_MS);
+    };
+
+    // Listen to any document-level store changes (shapes added, moved, edited)
+    const unsub = editor.store.listen(scheduleCapture, { scope: "document" });
+
     return () => {
-      clearTimeout(initial);
-      clearInterval(interval);
+      unsub();
+      if (debounceTimer) clearTimeout(debounceTimer);
     };
   }, [editor]);
 
