@@ -78,6 +78,7 @@ export interface StudentStatus {
   resolved: boolean;
   lastActive: number;
   observationCount: number;
+  confusionCount?: number;
 }
 
 export interface StudentsResult {

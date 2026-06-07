@@ -297,6 +297,8 @@ components:
           type: number
         observationCount:
           type: number
+        confusionCount:
+          type: number
 
     StudentsResult:
       type: object

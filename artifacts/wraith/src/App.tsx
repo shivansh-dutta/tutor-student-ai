@@ -934,6 +934,7 @@ function App() {
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
         <Switch>
           <Route path="/" component={TeacherLanding} />
+          <Route path="/teacher" component={TeacherLanding} />
           <Route path="/teacher/:sessionId" component={TeacherDashboard} />
           <Route path="/student" component={StudentJoinView} />
         </Switch>

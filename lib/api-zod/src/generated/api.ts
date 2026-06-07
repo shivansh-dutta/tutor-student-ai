@@ -110,7 +110,8 @@ export const GetSessionStudentsResponse = zod.object({
   "isStuck": zod.boolean(),
   "resolved": zod.boolean(),
   "lastActive": zod.number(),
-  "observationCount": zod.number()
+  "observationCount": zod.number(),
+  "confusionCount": zod.number().optional()
 }))
 })
 

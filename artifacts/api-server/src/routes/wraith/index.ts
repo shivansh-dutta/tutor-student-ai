@@ -269,10 +269,8 @@ Only return the JSON, nothing else.`,
       // New per-student session mode
       addToStore(studentStore.snapshots, studentStore.index, snapshot, analysis);
       studentStore.lastActive = Date.now();
-      // A new observation clears the resolved flag so the teacher sees fresh stuck signals
-      if (analysis.activity !== "stuck") {
-        studentStore.resolved = false;
-      }
+      // Every new observation resets the resolved flag so a fresh stuck sequence re-raises the alert
+      studentStore.resolved = false;
     } else {
       // Legacy single-student mode
       addToStore(legacySnapshots, legacyIndex, snapshot, analysis);
