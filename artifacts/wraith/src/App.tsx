@@ -53,10 +53,18 @@ const ACTIVITY_COLORS: Record<string, string> = {
 };
 
 // ── Canvas capture component (must live inside <Tldraw>) ──────────────────
-function CanvasWatcher({ onCapture }: { onCapture: (base64: string) => void }) {
+function CanvasWatcher({
+  onCapture,
+  onScanningChange,
+}: {
+  onCapture: (base64: string) => void;
+  onScanningChange: (scanning: boolean) => void;
+}) {
   const editor = useEditor();
   const onCaptureRef = useRef(onCapture);
+  const onScanningChangeRef = useRef(onScanningChange);
   useEffect(() => { onCaptureRef.current = onCapture; }, [onCapture]);
+  useEffect(() => { onScanningChangeRef.current = onScanningChange; }, [onScanningChange]);
 
   useEffect(() => {
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -66,6 +74,7 @@ function CanvasWatcher({ onCapture }: { onCapture: (base64: string) => void }) {
       const shapes = editor.getCurrentPageShapes();
       if (shapes.length === 0) return;
 
+      onScanningChangeRef.current(true);
       try {
         const { blob } = await editor.toImage(shapes, {
           format: "jpeg",
@@ -80,6 +89,8 @@ function CanvasWatcher({ onCapture }: { onCapture: (base64: string) => void }) {
         onCaptureRef.current(btoa(binary));
       } catch {
         // Canvas empty or export failed — skip silently
+      } finally {
+        onScanningChangeRef.current(false);
       }
     };
 
@@ -153,6 +164,7 @@ function useChat() {
 // ── Student view ──────────────────────────────────────────────────────────
 function StudentView() {
   const [captureCount, setCaptureCount] = useState(0);
+  const [isScanning, setIsScanning] = useState(false);
   const analyzeScreen = useAnalyzeScreen();
   const chat = useChat();
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -218,7 +230,7 @@ function StudentView() {
         <div className="flex-1 relative">
           <div className="absolute inset-0">
             <Tldraw persistenceKey="wraith-student-board">
-              <CanvasWatcher onCapture={handleCapture} />
+              <CanvasWatcher onCapture={handleCapture} onScanningChange={setIsScanning} />
             </Tldraw>
           </div>
           {!isActive && (
@@ -229,7 +241,7 @@ function StudentView() {
               </div>
             </div>
           )}
-          {isActive && (
+          {isScanning && (
             <div className="scanner-line" />
           )}
         </div>
