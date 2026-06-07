@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, memo } from "react";
 import { Switch, Route, Router as WouterRouter, Link, useParams, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider, useQuery, useMutation } from "@tanstack/react-query";
 import { Tldraw, useEditor } from "tldraw";
@@ -260,6 +260,39 @@ function TeacherLanding() {
   );
 }
 
+// ── Student Canvas (memo-isolated so tldraw never sees parent re-renders) ──
+
+const StudentCanvas = memo(function StudentCanvas({
+  persistenceKey,
+  onCapture,
+  onScanningChange,
+  scannerLineRef,
+  hintRef,
+}: {
+  persistenceKey: string;
+  onCapture: (b64: string) => void;
+  onScanningChange: (scanning: boolean) => void;
+  scannerLineRef: React.RefObject<HTMLDivElement | null>;
+  hintRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div className="flex-1 relative">
+      <div className="absolute inset-0">
+        <Tldraw persistenceKey={persistenceKey}>
+          <CanvasWatcher onCapture={onCapture} onScanningChange={onScanningChange} />
+        </Tldraw>
+      </div>
+      <div ref={hintRef} className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none z-10">
+        <div className="flex items-center gap-2 bg-card/90 backdrop-blur border border-primary/30 rounded-full px-4 py-2 text-xs text-muted-foreground shadow-lg">
+          <Eye className="w-3 h-3 text-primary animate-pulse" />
+          Start drawing — WRAITH will begin observing
+        </div>
+      </div>
+      <div ref={scannerLineRef} className="scanner-line" style={{ opacity: 0 }} />
+    </div>
+  );
+});
+
 // ── Student Join View ─────────────────────────────────────────────────────
 
 function StudentJoinView() {
@@ -282,17 +315,25 @@ function StudentJoinView() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const obsBottomRef = useRef<HTMLDivElement>(null);
 
-  // Refs for scanning indicator — avoids React state updates that would re-render
-  // the whole component (and potentially disturb the tldraw canvas) on every capture tick.
+  // Keep a ref to the latest analyzeScreen so handleCapture can be zero-dep.
+  const analyzeScreenRef = useRef(analyzeScreen);
+  useEffect(() => { analyzeScreenRef.current = analyzeScreen; }, [analyzeScreen]);
+
+  // Keep refs to the latest sessionId/studentId/name so handleCapture is zero-dep.
+  const sessionIdRef = useRef(sessionId);
+  const studentIdRef = useRef(studentId);
+  const nameRef = useRef(name);
+  useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
+  useEffect(() => { studentIdRef.current = studentId; }, [studentId]);
+  useEffect(() => { nameRef.current = name; }, [name]);
+
+  // All visual-state refs — DOM-only updates, no React re-renders near tldraw.
   const scannerLineRef = useRef<HTMLDivElement>(null);
   const analyzeIndicatorRef = useRef<HTMLSpanElement>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
   const handleScanningChange = useCallback((scanning: boolean) => {
-    if (scannerLineRef.current) {
-      scannerLineRef.current.style.opacity = scanning ? "1" : "0";
-    }
-    if (analyzeIndicatorRef.current) {
-      analyzeIndicatorRef.current.style.display = scanning ? "flex" : "none";
-    }
+    if (scannerLineRef.current) scannerLineRef.current.style.opacity = scanning ? "1" : "0";
+    if (analyzeIndicatorRef.current) analyzeIndicatorRef.current.style.display = scanning ? "flex" : "none";
   }, []);
 
   // Fetch session question for display
@@ -331,27 +372,31 @@ function StudentJoinView() {
 
   const handleCapture = useCallback(
     (base64: string) => {
-      analyzeScreen.mutate(
+      const sid = sessionIdRef.current;
+      const uid = studentIdRef.current;
+      analyzeScreenRef.current.mutate(
         {
           data: {
             image: base64,
             mimeType: "image/jpeg",
-            sessionId: sessionId || undefined,
-            studentId,
-            studentName: name,
+            sessionId: sid || undefined,
+            studentId: uid,
+            studentName: nameRef.current,
           },
         },
         {
           onSuccess: () => {
             setCaptureCount((n) => n + 1);
+            // Hide the "start drawing" hint via ref — no React re-render needed
+            if (hintRef.current) hintRef.current.style.display = "none";
             queryClient.invalidateQueries({
-              queryKey: getGetStudentSnapshotsQueryKey(sessionId, studentId),
+              queryKey: getGetStudentSnapshotsQueryKey(sid, uid),
             });
           },
         }
       );
     },
-    [analyzeScreen, sessionId, studentId, name]
+    [] // zero deps — reads everything from refs
   );
 
   useEffect(() => {
@@ -444,22 +489,13 @@ function StudentJoinView() {
       )}
 
       <div className="flex flex-1 overflow-hidden">
-        <div className="flex-1 relative">
-          <div className="absolute inset-0">
-            <Tldraw persistenceKey={`wraith-board-${sessionId}-${studentId}`}>
-              <CanvasWatcher onCapture={handleCapture} onScanningChange={handleScanningChange} />
-            </Tldraw>
-          </div>
-          {!isActive && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none z-10">
-              <div className="flex items-center gap-2 bg-card/90 backdrop-blur border border-primary/30 rounded-full px-4 py-2 text-xs text-muted-foreground shadow-lg">
-                <Eye className="w-3 h-3 text-primary animate-pulse" />
-                Start drawing — WRAITH will begin observing
-              </div>
-            </div>
-          )}
-          <div ref={scannerLineRef} className="scanner-line" style={{ opacity: 0 }} />
-        </div>
+        <StudentCanvas
+          persistenceKey={`wraith-board-${sessionId}-${studentId}`}
+          onCapture={handleCapture}
+          onScanningChange={handleScanningChange}
+          scannerLineRef={scannerLineRef}
+          hintRef={hintRef}
+        />
 
         <div className="w-[320px] border-l border-border flex flex-col bg-card shrink-0">
           {/* ── Observations feed ── */}
