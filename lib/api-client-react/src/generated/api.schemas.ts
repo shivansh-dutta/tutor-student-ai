@@ -97,3 +97,9 @@ export interface ResolveResult {
   ok: boolean;
 }
 
+export interface SeedDemoResult {
+  ok: boolean;
+  /** Number of demo students seeded */
+  studentCount: number;
+}
+

@@ -140,6 +140,20 @@ export const GetStudentSnapshotsResponse = zod.object({
 
 
 /**
+ * Populates the session with 4 realistic demo students for hackathon demos. Safe to call multiple times — existing demo students are replaced.
+ * @summary Seed a session with simulated student data
+ */
+export const SeedDemoSessionParams = zod.object({
+  "sessionId": zod.coerce.string()
+})
+
+export const SeedDemoSessionResponse = zod.object({
+  "ok": zod.boolean(),
+  "studentCount": zod.number().describe('Number of demo students seeded')
+})
+
+
+/**
  * Clears the stuck flag for a student until they trigger a new one
  * @summary Mark a student as addressed
  */

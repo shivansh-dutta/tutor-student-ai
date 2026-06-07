@@ -29,6 +29,7 @@ import type {
   HealthStatus,
   ResolveResult,
   ScreenshotInput,
+  SeedDemoResult,
   StudentSnapshotsResult,
   StudentsResult
 } from './api.schemas';
@@ -577,6 +578,77 @@ export function useGetStudentSnapshots<TData = Awaited<ReturnType<typeof getStud
 
 
 
+
+export const getSeedDemoSessionUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/wraith/session/${sessionId}/seed-demo`
+}
+
+/**
+ * Populates the session with 4 realistic demo students for hackathon demos. Safe to call multiple times — existing demo students are replaced.
+ * @summary Seed a session with simulated student data
+ */
+export const seedDemoSession = async (sessionId: string, options?: RequestInit): Promise<SeedDemoResult> => {
+
+  return customFetch<SeedDemoResult>(getSeedDemoSessionUrl(sessionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSeedDemoSessionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof seedDemoSession>>, TError,{sessionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof seedDemoSession>>, TError,{sessionId: string}, TContext> => {
+
+const mutationKey = ['seedDemoSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof seedDemoSession>>, {sessionId: string}> = (props) => {
+          const {sessionId} = props ?? {};
+
+          return  seedDemoSession(sessionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SeedDemoSessionMutationResult = NonNullable<Awaited<ReturnType<typeof seedDemoSession>>>
+
+    export type SeedDemoSessionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Seed a session with simulated student data
+ */
+export const useSeedDemoSession = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof seedDemoSession>>, TError,{sessionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof seedDemoSession>>,
+        TError,
+        {sessionId: string},
+        TContext
+      > => {
+      return useMutation(getSeedDemoSessionMutationOptions(options));
+    }
 
 export const getResolveStudentUrl = (sessionId: string,
     studentId: string,) => {

@@ -386,6 +386,208 @@ Answer as a patient, encouraging tutor who has been watching their work the whol
   }
 });
 
+// Seed demo data for hackathon pitches
+router.post("/wraith/session/:sessionId/seed-demo", (req, res) => {
+  const session = sessions.get(req.params.sessionId);
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const now = Date.now();
+  const min = 60_000;
+
+  const demoStudents: Array<{
+    id: string;
+    name: string;
+    snapshots: Snapshot[];
+    resolved: boolean;
+  }> = [
+    {
+      id: "demo-alice",
+      name: "Alice",
+      resolved: false,
+      snapshots: [
+        {
+          id: randomUUID(),
+          timestamp: now - 12 * min,
+          description: "Alice wrote the equation 2x + 5 = 13 at the top of her board and underlined it twice.",
+          activity: "writing",
+          raw_text: "2x + 5 = 13",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 9 * min,
+          description: "Alice is subtracting 5 from both sides: 2x = 8, and has circled the step.",
+          activity: "problem_solving",
+          raw_text: "2x + 5 = 13 → 2x = 8",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 6 * min,
+          description: "Alice has divided both sides by 2 and written x = 4 in large text with a box around it.",
+          activity: "problem_solving",
+          raw_text: "2x = 8 → x = 4 ✓",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 3 * min,
+          description: "Alice is checking her work by substituting x = 4 back into the original equation.",
+          activity: "reviewing",
+          raw_text: "Check: 2(4) + 5 = 13 ✓",
+          confusion_signals: null,
+        },
+      ],
+    },
+    {
+      id: "demo-bob",
+      name: "Bob",
+      resolved: false,
+      snapshots: [
+        {
+          id: randomUUID(),
+          timestamp: now - 14 * min,
+          description: "Bob copied the equation 2x + 5 = 13 but then crossed it out and rewrote it.",
+          activity: "writing",
+          raw_text: "2x + 5 = 13",
+          confusion_signals: "Crossed out initial attempt; appears to have started over.",
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 11 * min,
+          description: "Bob subtracted 5 incorrectly, writing 2x = 18 instead of 2x = 8.",
+          activity: "problem_solving",
+          raw_text: "2x + 5 = 13 → 2x = 18 (?)",
+          confusion_signals: "Arithmetic error: added instead of subtracted. Multiple question marks visible.",
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 8 * min,
+          description: "Bob erased his last line and appears to be staring at the board without writing.",
+          activity: "stuck",
+          raw_text: "2x + 5 = 13 → ???",
+          confusion_signals: "Erased previous work; no new progress. Student may be confused about inverse operations.",
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 5 * min,
+          description: "Bob has tried two more incorrect approaches and circled the equation with a large question mark.",
+          activity: "stuck",
+          raw_text: "2x + 5 = 13  ?????",
+          confusion_signals: "Multiple failed attempts visible. Student is clearly stuck — needs teacher intervention.",
+        },
+      ],
+    },
+    {
+      id: "demo-carlos",
+      name: "Carlos",
+      resolved: false,
+      snapshots: [
+        {
+          id: randomUUID(),
+          timestamp: now - 13 * min,
+          description: "Carlos has drawn a balance scale diagram to represent the equation visually.",
+          activity: "drawing",
+          raw_text: "2x + 5 = 13  [balance scale diagram]",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 10 * min,
+          description: "Carlos annotated his diagram showing 5 being removed from each side of the scale.",
+          activity: "drawing",
+          raw_text: "−5 from each side → 2x = 8",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 7 * min,
+          description: "Carlos wrote a clear step-by-step solution alongside the diagram: 2x+5=13, 2x=8, x=4.",
+          activity: "problem_solving",
+          raw_text: "Step 1: 2x=8  Step 2: x=4",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 4 * min,
+          description: "Carlos is adding notes explaining why each step works, writing 'balance must stay equal'.",
+          activity: "writing",
+          raw_text: "balance must stay equal → do same to both sides",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 1 * min,
+          description: "Carlos finished and is now writing a second example problem to practice further.",
+          activity: "problem_solving",
+          raw_text: "Extra: 3x − 2 = 10 → x = 4",
+          confusion_signals: null,
+        },
+      ],
+    },
+    {
+      id: "demo-diana",
+      name: "Diana",
+      resolved: false,
+      snapshots: [
+        {
+          id: randomUUID(),
+          timestamp: now - 11 * min,
+          description: "Diana started by writing the equation and listing the steps she plans to follow.",
+          activity: "writing",
+          raw_text: "2x + 5 = 13  Plan: 1) -5  2) ÷2",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 8 * min,
+          description: "Diana correctly subtracted 5 from both sides and wrote 2x = 8.",
+          activity: "problem_solving",
+          raw_text: "2x + 5 − 5 = 13 − 5 → 2x = 8",
+          confusion_signals: null,
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 6 * min,
+          description: "Diana paused and reread her work, erasing a small notation before continuing.",
+          activity: "reviewing",
+          raw_text: "2x = 8",
+          confusion_signals: "Minor erasure — appeared to reconsider notation but did not make an error.",
+        },
+        {
+          id: randomUUID(),
+          timestamp: now - 3 * min,
+          description: "Diana divided both sides by 2 and wrote x = 4, then added a checkmark.",
+          activity: "problem_solving",
+          raw_text: "x = 4 ✓",
+          confusion_signals: null,
+        },
+      ],
+    },
+  ];
+
+  for (const demo of demoStudents) {
+    const store: StudentStore = {
+      name: demo.name,
+      snapshots: demo.snapshots,
+      index: demo.snapshots.map((sn) => ({
+        id: sn.id,
+        text: `${sn.description} | Visible: ${sn.raw_text ?? ""} | Confusion: ${sn.confusion_signals ?? "none"}`,
+        timestamp: sn.timestamp,
+        activity: sn.activity,
+      })),
+      lastActive: demo.snapshots[demo.snapshots.length - 1]?.timestamp ?? now,
+      resolved: demo.resolved,
+    };
+    session.students.set(demo.id, store);
+  }
+
+  res.json({ ok: true, studentCount: demoStudents.length });
+});
+
 // Legacy context endpoint (single-student mode)
 router.get("/wraith/context", (_req, res) => {
   res.json({ snapshots: legacySnapshots.slice(-10) });

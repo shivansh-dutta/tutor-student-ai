@@ -146,6 +146,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/StudentSnapshotsResult"
 
+  /wraith/session/{sessionId}/seed-demo:
+    post:
+      operationId: seedDemoSession
+      tags: [wraith]
+      summary: Seed a session with simulated student data
+      description: Populates the session with 4 realistic demo students for hackathon demos. Safe to call multiple times — existing demo students are replaced.
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Seeded successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeedDemoResult"
+
   /wraith/session/{sessionId}/students/{studentId}/resolve:
     post:
       operationId: resolveStudent
@@ -364,3 +384,15 @@ components:
       properties:
         ok:
           type: boolean
+
+    SeedDemoResult:
+      type: object
+      required:
+        - ok
+        - studentCount
+      properties:
+        ok:
+          type: boolean
+        studentCount:
+          type: number
+          description: Number of demo students seeded

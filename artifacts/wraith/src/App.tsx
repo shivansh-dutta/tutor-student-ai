@@ -11,6 +11,7 @@ import {
   useGetSessionStudents,
   useGetStudentSnapshots,
   useResolveStudent,
+  useSeedDemoSession,
   getGetSessionStudentsQueryKey,
   getGetStudentSnapshotsQueryKey,
 } from "@workspace/api-client-react";
@@ -41,6 +42,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Plus,
+  FlaskConical,
 } from "lucide-react";
 
 const queryClient = new QueryClient();
@@ -600,9 +602,11 @@ function StudentJoinView() {
 function TeacherDashboard() {
   const { sessionId } = useParams<{ sessionId: string }>();
   const [selectedStudent, setSelectedStudent] = useState<string>("__all__");
+  const [demoSeeded, setDemoSeeded] = useState(false);
   const [, navigate] = useLocation();
   const chat = useChat(sessionId, selectedStudent === "__all__" ? undefined : selectedStudent);
   const resolveStudent = useResolveStudent();
+  const seedDemo = useSeedDemoSession();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const { data: sessionData } = useGetSessionStudents(sessionId, {
@@ -693,6 +697,33 @@ function TeacherDashboard() {
             title={studentLink}
           >
             Copy student link
+          </button>
+          <button
+            onClick={() => {
+              if (seedDemo.isPending) return;
+              seedDemo.mutate(
+                { sessionId },
+                {
+                  onSuccess: () => {
+                    setDemoSeeded(true);
+                    queryClient.invalidateQueries({
+                      queryKey: getGetSessionStudentsQueryKey(sessionId),
+                    });
+                  },
+                }
+              );
+            }}
+            disabled={seedDemo.isPending}
+            className="flex items-center gap-1.5 text-xs text-violet-400 hover:text-violet-300 px-3 py-1.5 border border-violet-500/30 hover:border-violet-500/60 bg-violet-500/5 hover:bg-violet-500/10 rounded-md transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Seed this session with 4 simulated students for demo purposes"
+            data-testid="button-load-demo"
+          >
+            {seedDemo.isPending ? (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            ) : (
+              <FlaskConical className="w-3 h-3" />
+            )}
+            {demoSeeded ? "Demo loaded" : "Load Demo Data"}
           </button>
           <button
             onClick={() => navigate("/")}

@@ -15,6 +15,7 @@ export * from './createSessionResult';
 export * from './healthStatus';
 export * from './resolveResult';
 export * from './screenshotInput';
+export * from './seedDemoResult';
 export * from './snapshot';
 export * from './studentSnapshotsResult';
 export * from './studentsResult';
