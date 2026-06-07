@@ -1,1 +1,2 @@
-- [tldraw re-render fix](tldraw-rerender.md) — never use React state for scanning/indicator toggles inside the student board; use DOM refs to avoid re-rendering tldraw.
+- [tldraw stability](tldraw-rerender.md) — memo-isolate tldraw from parent; make all callbacks zero-dep via refs.
+- [codegen after merges](codegen-after-merge.md) — post-merge setup does NOT run codegen; always run it manually after a task agent merge that touches openapi.yaml.

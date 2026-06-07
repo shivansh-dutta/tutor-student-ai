@@ -1,21 +1,22 @@
 ---
-name: tldraw re-render fix
-description: Why React state updates inside StudentJoinView disturb the tldraw canvas, and how to avoid it.
+name: tldraw stability
+description: How to prevent tldraw canvas from disappearing/flickering due to parent React re-renders.
 ---
 
 ## Rule
-Do NOT use React `useState` for high-frequency UI toggles (scanning indicator, spinner) that live in the same component as `<Tldraw>`. Use refs + direct DOM manipulation instead.
+Wrap `<Tldraw>` in a `memo()`-isolated child component. All props passed to it must be stable (zero-dep `useCallback` or refs).
 
-**Why:** `setIsScanning(true)` in `StudentJoinView` triggers a full React re-render of the component tree, including `<Tldraw>`. On some frames tldraw loses its rendered state ("whiteboard disappears"). This is a tldraw v5 sensitivity to parent re-renders.
+**Why:** Any React state update in the parent (polls, captureCount, observations) triggers a re-render that disturbs tldraw's internal state, causing the canvas to go blank ("whiteboard disappears when drawing").
 
-**How to apply:** Create `useRef<HTMLDivElement>` / `useRef<HTMLSpanElement>` for any indicator that toggles on capture ticks. Write a stable `useCallback` (no deps) that mutates `.style.opacity` or `.style.display` directly. Pass this callback as `onScanningChange` to `CanvasWatcher`. Always render these indicator elements in the DOM (never conditionally mount/unmount them).
-
-**Pattern used:**
+**How to apply:**
+1. Create `const StudentCanvas = memo(function StudentCanvas({ persistenceKey, onCapture, onScanningChange, scannerLineRef, hintRef }) { ... })`.
+2. For callbacks passed as props, use `useCallback(..., [])` with zero deps — read mutable values from refs inside the callback instead of closing over them.
+3. For visual toggles (scanner line, hint, analyzing indicator), use DOM refs + direct `.style` mutation — never React state.
+4. Pattern for mutable dep in a zero-dep callback:
 ```tsx
-const scannerLineRef = useRef<HTMLDivElement>(null);
-const analyzeIndicatorRef = useRef<HTMLSpanElement>(null);
-const handleScanningChange = useCallback((scanning: boolean) => {
-  if (scannerLineRef.current) scannerLineRef.current.style.opacity = scanning ? "1" : "0";
-  if (analyzeIndicatorRef.current) analyzeIndicatorRef.current.style.display = scanning ? "flex" : "none";
-}, []);
+const analyzeScreenRef = useRef(analyzeScreen);
+useEffect(() => { analyzeScreenRef.current = analyzeScreen; }, [analyzeScreen]);
+const handleCapture = useCallback((b64) => {
+  analyzeScreenRef.current.mutate(...); // reads ref at call time
+}, []); // zero deps
 ```
