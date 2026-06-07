@@ -16,5 +16,6 @@ export * from './healthStatus';
 export * from './resolveResult';
 export * from './screenshotInput';
 export * from './snapshot';
+export * from './studentSnapshotsResult';
 export * from './studentsResult';
 export * from './studentStatus';

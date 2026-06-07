@@ -121,6 +121,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/StudentsResult"
 
+  /wraith/session/{sessionId}/students/{studentId}:
+    get:
+      operationId: getStudentSnapshots
+      tags: [wraith]
+      summary: Get all snapshots for a specific student
+      description: Returns the full observation history for a student within a session
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: studentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Student snapshots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentSnapshotsResult"
+
   /wraith/session/{sessionId}/students/{studentId}/resolve:
     post:
       operationId: resolveStudent
@@ -315,6 +340,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StudentStatus"
+
+    StudentSnapshotsResult:
+      type: object
+      required:
+        - studentId
+        - name
+        - snapshots
+      properties:
+        studentId:
+          type: string
+        name:
+          type: string
+        snapshots:
+          type: array
+          items:
+            $ref: "#/components/schemas/Snapshot"
 
     ResolveResult:
       type: object

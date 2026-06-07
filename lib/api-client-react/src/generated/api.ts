@@ -29,6 +29,7 @@ import type {
   HealthStatus,
   ResolveResult,
   ScreenshotInput,
+  StudentSnapshotsResult,
   StudentsResult
 } from './api.schemas';
 
@@ -482,6 +483,89 @@ export function useGetSessionStudents<TData = Awaited<ReturnType<typeof getSessi
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetSessionStudentsQueryOptions(sessionId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetStudentSnapshotsUrl = (sessionId: string,
+    studentId: string,) => {
+
+
+
+
+  return `/api/wraith/session/${sessionId}/students/${studentId}`
+}
+
+/**
+ * Returns the full observation history for a student within a session
+ * @summary Get all snapshots for a specific student
+ */
+export const getStudentSnapshots = async (sessionId: string,
+    studentId: string, options?: RequestInit): Promise<StudentSnapshotsResult> => {
+
+  return customFetch<StudentSnapshotsResult>(getGetStudentSnapshotsUrl(sessionId,studentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStudentSnapshotsQueryKey = (sessionId: string,
+    studentId: string,) => {
+    return [
+    `/api/wraith/session/${sessionId}/students/${studentId}`
+    ] as const;
+    }
+
+
+export const getGetStudentSnapshotsQueryOptions = <TData = Awaited<ReturnType<typeof getStudentSnapshots>>, TError = ErrorType<unknown>>(sessionId: string,
+    studentId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStudentSnapshots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStudentSnapshotsQueryKey(sessionId,studentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStudentSnapshots>>> = ({ signal }) => getStudentSnapshots(sessionId,studentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(sessionId && studentId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStudentSnapshots>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStudentSnapshotsQueryResult = NonNullable<Awaited<ReturnType<typeof getStudentSnapshots>>>
+export type GetStudentSnapshotsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get all snapshots for a specific student
+ */
+
+export function useGetStudentSnapshots<TData = Awaited<ReturnType<typeof getStudentSnapshots>>, TError = ErrorType<unknown>>(
+ sessionId: string,
+    studentId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStudentSnapshots>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStudentSnapshotsQueryOptions(sessionId,studentId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

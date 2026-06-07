@@ -9,8 +9,10 @@ import {
   useAskWraith,
   useCreateSession,
   useGetSessionStudents,
+  useGetStudentSnapshots,
   useResolveStudent,
   getGetSessionStudentsQueryKey,
+  getGetStudentSnapshotsQueryKey,
 } from "@workspace/api-client-react";
 import {
   PieChart,
@@ -277,6 +279,7 @@ function StudentJoinView() {
   const analyzeScreen = useAnalyzeScreen();
   const chat = useChat(sessionId || undefined, studentId);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const obsBottomRef = useRef<HTMLDivElement>(null);
 
   // Fetch session question for display
   const { data: sessionData } = useGetSessionStudents(sessionId, {
@@ -287,6 +290,17 @@ function StudentJoinView() {
     },
   });
 
+  // Fetch this student's full observation history
+  const { data: snapshotsData } = useGetStudentSnapshots(sessionId, studentId, {
+    query: {
+      enabled: !!sessionId && joined,
+      refetchInterval: 5000,
+      retry: false,
+      queryKey: getGetStudentSnapshotsQueryKey(sessionId, studentId),
+    },
+  });
+
+  const observations = snapshotsData?.snapshots ?? [];
   const sessionQuestion = sessionData?.question ?? "";
   const isActive = captureCount > 0;
 
@@ -313,7 +327,14 @@ function StudentJoinView() {
             studentName: name,
           },
         },
-        { onSuccess: () => setCaptureCount((n) => n + 1) }
+        {
+          onSuccess: () => {
+            setCaptureCount((n) => n + 1);
+            queryClient.invalidateQueries({
+              queryKey: getGetStudentSnapshotsQueryKey(sessionId, studentId),
+            });
+          },
+        }
       );
     },
     [analyzeScreen, sessionId, studentId, name]
@@ -427,73 +448,137 @@ function StudentJoinView() {
         </div>
 
         <div className="w-[320px] border-l border-border flex flex-col bg-card shrink-0">
-          <div className="p-3 border-b border-border">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-primary" />
-              <span className="text-xs font-medium">Ask WRAITH</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-0.5">WRAITH has been watching your board.</p>
-          </div>
-
-          <div
-            className="flex-1 overflow-y-auto p-3 flex flex-col gap-2.5 min-h-0"
-            ref={bottomRef}
-          >
-            {chat.messages.length === 0 ? (
-              <div className="flex flex-col gap-1.5 pt-2">
-                {["Why isn't this working?", "Am I on the right track?", "What should I try next?"].map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => chat.setInput(p)}
-                    className="text-left text-xs text-muted-foreground hover:text-primary px-3 py-2 rounded-lg border border-border hover:border-primary/40 hover:bg-primary/5 transition-all"
-                  >
-                    {p}
-                  </button>
-                ))}
+          {/* ── Observations feed ── */}
+          <div className="flex-[2] min-h-0 flex flex-col border-b border-border">
+            <div className="p-3 border-b border-border shrink-0 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Eye className="w-3.5 h-3.5 text-primary" />
+                <span className="text-xs font-medium">WRAITH Sees</span>
               </div>
-            ) : (
-              chat.messages.map((m) => (
-                <div
-                  key={m.id}
-                  className={`flex flex-col gap-1 ${m.role === "user" ? "items-end" : "items-start"}`}
-                  data-testid={`message-${m.id}`}
-                >
-                  <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
-                    {m.role === "user" ? name : "WRAITH"}
-                  </span>
-                  <div
-                    className={`text-xs leading-relaxed rounded-xl px-3 py-2 max-w-[92%] ${
-                      m.role === "user"
-                        ? "bg-primary/20 border border-primary/30 text-foreground"
-                        : "bg-background border border-border text-foreground/80"
-                    } ${m.pending ? "animate-pulse" : ""}`}
-                  >
-                    {m.text}
-                  </div>
+              {isScanning && (
+                <span className="text-[10px] text-primary animate-pulse flex items-center gap-1">
+                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                  Analyzing…
+                </span>
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 min-h-0" ref={obsBottomRef}>
+              {observations.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-8 text-center">
+                  <Eye className="w-6 h-6 text-muted-foreground/20" />
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    Start drawing — WRAITH will begin observing your work
+                  </p>
                 </div>
-              ))
-            )}
+              ) : (
+                [...observations].reverse().map((obs) => (
+                  <div
+                    key={obs.id}
+                    className="bg-background border border-border rounded-lg p-2.5 flex flex-col gap-1.5"
+                    data-testid={`obs-${obs.id}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border shrink-0 ${
+                          ACTIVITY_COLORS[obs.activity] ?? ACTIVITY_COLORS.other
+                        }`}
+                      >
+                        {ACTIVITY_LABELS[obs.activity] ?? "Working"}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground shrink-0">
+                        {new Date(obs.timestamp).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-foreground/80 leading-relaxed">
+                      {obs.description}
+                    </p>
+                    {obs.confusion_signals && (
+                      <div className="flex items-start gap-1.5 bg-amber-500/5 border border-amber-500/20 rounded-md px-2 py-1.5 mt-0.5">
+                        <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0 mt-0.5" />
+                        <span className="text-[10px] text-amber-400/90 leading-relaxed">
+                          {obs.confusion_signals}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
-          <form onSubmit={chat.submit} className="flex gap-2 p-3 border-t border-border shrink-0">
-            <input
-              type="text"
-              value={chat.input}
-              onChange={(e) => chat.setInput(e.target.value)}
-              placeholder="Ask WRAITH..."
-              className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-primary/60 transition-colors"
-              disabled={chat.isPending}
-              data-testid="input-ask"
-            />
-            <button
-              type="submit"
-              disabled={!chat.input.trim() || chat.isPending}
-              className="px-3 py-2 bg-primary/20 border border-primary/40 rounded-lg hover:bg-primary/30 disabled:opacity-40 transition-all text-primary"
-              data-testid="button-ask"
+          {/* ── Ask WRAITH chat ── */}
+          <div className="flex-1 min-h-0 flex flex-col">
+            <div className="p-3 border-b border-border shrink-0">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-primary" />
+                <span className="text-xs font-medium">Ask WRAITH</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-0.5">WRAITH has been watching your board.</p>
+            </div>
+
+            <div
+              className="flex-1 overflow-y-auto p-3 flex flex-col gap-2.5 min-h-0"
+              ref={bottomRef}
             >
-              {chat.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-            </button>
-          </form>
+              {chat.messages.length === 0 ? (
+                <div className="flex flex-col gap-1.5 pt-2">
+                  {["Why isn't this working?", "Am I on the right track?", "What should I try next?"].map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => chat.setInput(p)}
+                      className="text-left text-xs text-muted-foreground hover:text-primary px-3 py-2 rounded-lg border border-border hover:border-primary/40 hover:bg-primary/5 transition-all"
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                chat.messages.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`flex flex-col gap-1 ${m.role === "user" ? "items-end" : "items-start"}`}
+                    data-testid={`message-${m.id}`}
+                  >
+                    <span className="text-[9px] uppercase tracking-widest text-muted-foreground">
+                      {m.role === "user" ? name : "WRAITH"}
+                    </span>
+                    <div
+                      className={`text-xs leading-relaxed rounded-xl px-3 py-2 max-w-[92%] ${
+                        m.role === "user"
+                          ? "bg-primary/20 border border-primary/30 text-foreground"
+                          : "bg-background border border-border text-foreground/80"
+                      } ${m.pending ? "animate-pulse" : ""}`}
+                    >
+                      {m.text}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <form onSubmit={chat.submit} className="flex gap-2 p-3 border-t border-border shrink-0">
+              <input
+                type="text"
+                value={chat.input}
+                onChange={(e) => chat.setInput(e.target.value)}
+                placeholder="Ask WRAITH..."
+                className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-primary/60 transition-colors"
+                disabled={chat.isPending}
+                data-testid="input-ask"
+              />
+              <button
+                type="submit"
+                disabled={!chat.input.trim() || chat.isPending}
+                className="px-3 py-2 bg-primary/20 border border-primary/40 rounded-lg hover:bg-primary/30 disabled:opacity-40 transition-all text-primary"
+                data-testid="button-ask"
+              >
+                {chat.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </div>

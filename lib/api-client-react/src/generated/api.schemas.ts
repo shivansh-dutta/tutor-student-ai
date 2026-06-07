@@ -87,6 +87,12 @@ export interface StudentsResult {
   students: StudentStatus[];
 }
 
+export interface StudentSnapshotsResult {
+  studentId: string;
+  name: string;
+  snapshots: Snapshot[];
+}
+
 export interface ResolveResult {
   ok: boolean;
 }

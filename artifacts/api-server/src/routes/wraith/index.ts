@@ -152,6 +152,25 @@ router.get("/wraith/session/:sessionId/students", (req, res) => {
   res.json({ sessionId: req.params.sessionId, question: session.question, students });
 });
 
+// Get all snapshots for a specific student
+router.get("/wraith/session/:sessionId/students/:studentId", (req, res) => {
+  const session = sessions.get(req.params.sessionId);
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+  const student = session.students.get(req.params.studentId);
+  if (!student) {
+    res.status(404).json({ error: "Student not found" });
+    return;
+  }
+  res.json({
+    studentId: req.params.studentId,
+    name: student.name,
+    snapshots: student.snapshots,
+  });
+});
+
 // Resolve (clear stuck flag) for a student
 router.post("/wraith/session/:sessionId/students/:studentId/resolve", (req, res) => {
   const session = sessions.get(req.params.sessionId);

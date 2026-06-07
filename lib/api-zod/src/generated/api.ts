@@ -117,6 +117,29 @@ export const GetSessionStudentsResponse = zod.object({
 
 
 /**
+ * Returns the full observation history for a student within a session
+ * @summary Get all snapshots for a specific student
+ */
+export const GetStudentSnapshotsParams = zod.object({
+  "sessionId": zod.coerce.string(),
+  "studentId": zod.coerce.string()
+})
+
+export const GetStudentSnapshotsResponse = zod.object({
+  "studentId": zod.string(),
+  "name": zod.string(),
+  "snapshots": zod.array(zod.object({
+  "id": zod.string(),
+  "timestamp": zod.number(),
+  "description": zod.string(),
+  "activity": zod.string(),
+  "raw_text": zod.string().nullish(),
+  "confusion_signals": zod.string().nullish()
+}))
+})
+
+
+/**
  * Clears the stuck flag for a student until they trigger a new one
  * @summary Mark a student as addressed
  */
