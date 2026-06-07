@@ -21,8 +21,11 @@ export const HealthCheckResponse = zod.object({
  * Receives a base64 screenshot, analyzes it with Gemini Vision, and stores context
  * @summary Analyze a screenshot
  */
+export const analyzeScreenBodyMimeTypeDefault = `image/jpeg`;
+
 export const AnalyzeScreenBody = zod.object({
-  "image": zod.string().describe('Base64-encoded JPEG image data')
+  "image": zod.string().describe('Base64-encoded image data'),
+  "mimeType": zod.string().default(analyzeScreenBodyMimeTypeDefault).describe('MIME type of the image')
 })
 
 export const AnalyzeScreenResponse = zod.object({

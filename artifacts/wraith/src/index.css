@@ -49,44 +49,44 @@
 }
 
 :root {
-  --background: 0 0% 4%;
-  --foreground: 0 0% 90%;
-  --border: 0 0% 12%;
-  --input: 0 0% 12%;
-  --ring: 0 0% 25%;
+  --background: 222 47% 5%;
+  --foreground: 213 31% 91%;
+  --border: 222 30% 14%;
+  --input: 222 30% 14%;
+  --ring: 239 84% 67%;
 
-  --card: 0 0% 6%;
-  --card-foreground: 0 0% 90%;
-  --card-border: 0 0% 12%;
+  --card: 222 40% 7%;
+  --card-foreground: 213 31% 91%;
+  --card-border: 222 30% 14%;
 
-  --popover: 0 0% 6%;
-  --popover-foreground: 0 0% 90%;
-  --popover-border: 0 0% 12%;
+  --popover: 222 40% 7%;
+  --popover-foreground: 213 31% 91%;
+  --popover-border: 222 30% 14%;
 
-  --primary: 0 0% 90%;
-  --primary-foreground: 0 0% 4%;
-  --primary-border: hsl(0 0% 90% / 0.1);
+  --primary: 239 84% 67%;
+  --primary-foreground: 0 0% 100%;
+  --primary-border: hsl(239 84% 67% / 0.3);
 
-  --secondary: 0 0% 12%;
-  --secondary-foreground: 0 0% 90%;
-  --secondary-border: hsl(0 0% 12% / 0.1);
+  --secondary: 222 30% 12%;
+  --secondary-foreground: 213 31% 91%;
+  --secondary-border: hsl(222 30% 12% / 0.1);
 
-  --muted: 0 0% 12%;
-  --muted-foreground: 0 0% 60%;
-  --muted-border: hsl(0 0% 12% / 0.1);
+  --muted: 222 30% 12%;
+  --muted-foreground: 215 20% 50%;
+  --muted-border: hsl(222 30% 12% / 0.1);
 
-  --accent: 0 0% 15%;
-  --accent-foreground: 0 0% 90%;
-  --accent-border: hsl(0 0% 15% / 0.1);
+  --accent: 239 84% 67%;
+  --accent-foreground: 0 0% 100%;
+  --accent-border: hsl(239 84% 67% / 0.1);
 
-  --destructive: 0 100% 30%;
-  --destructive-foreground: 0 0% 90%;
-  --destructive-border: hsl(0 100% 30% / 0.1);
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-border: hsl(0 84% 60% / 0.1);
 
   --app-font-sans: "Inter", sans-serif;
   --app-font-mono: "Menlo", monospace;
-  
-  --radius: 0rem;
+
+  --radius: 0.5rem;
 }
 
 @layer base {
@@ -95,55 +95,49 @@
   }
 
   body {
-    @apply font-mono antialiased bg-background text-foreground;
+    @apply antialiased bg-background text-foreground;
+    font-family: var(--app-font-sans);
   }
 }
 
-.ghost-scanline {
-  background: linear-gradient(
-    to bottom,
-    transparent 50%,
-    rgba(255, 255, 255, 0.05) 51%,
-    transparent 51%
-  );
-  background-size: 100% 4px;
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
-  z-index: 50;
-  opacity: 0.1;
+/* Tldraw container fills its parent */
+.tl-container {
+  width: 100% !important;
+  height: 100% !important;
 }
 
-.crt-flicker {
-  animation: crt 0.15s infinite;
+/* Pulse glow for active indicator */
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 4px 1px hsl(239 84% 67% / 0.4); }
+  50% { box-shadow: 0 0 8px 3px hsl(239 84% 67% / 0.7); }
 }
 
-@keyframes crt {
-  0% { opacity: 0.95; }
-  50% { opacity: 1; }
-  100% { opacity: 0.95; }
+.glow-pulse {
+  animation: glow-pulse 2s ease-in-out infinite;
 }
 
+/* Slide in from right for insight cards */
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.slide-in {
+  animation: slide-in 0.3s ease-out;
+}
+
+/* Subtle scan line when active */
 @keyframes scan {
   0% { transform: translateY(-100%); }
   100% { transform: translateY(100vh); }
 }
 
-.scanner {
+.scanner-line {
   position: absolute;
   width: 100%;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.2);
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
-  animation: scan 4s linear infinite;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(239 84% 67% / 0.4), transparent);
+  animation: scan 6s linear infinite;
   pointer-events: none;
   z-index: 40;
-  opacity: 0;
-}
-
-.watching .scanner {
-  opacity: 1;
 }

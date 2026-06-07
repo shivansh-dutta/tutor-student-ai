@@ -1,0 +1,1 @@
+- [tldraw 5.x canvas export API](tldraw-export-api.md) — `editor.toImage(shapes, opts)` is the correct method; `exportToBlob` does not exist in v5.

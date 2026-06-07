@@ -39,10 +39,12 @@ An ambient AI that silently watches your screen every 30 seconds using the brows
 
 ## Product
 
-- Click **Activate**, share your screen
-- WRAITH captures a frame every 30 seconds → Gemini Vision describes what it sees → descriptions indexed in memory
-- Left panel shows a live feed of what WRAITH has observed
-- Ask any question in the chat — no context needed. WRAITH retrieves the most relevant past moments and answers as a senior engineer who's been watching the whole time
+**WRAITH Classroom** — an ambient AI whiteboard tutor for education.
+
+- `/` — **Student view**: tldraw whiteboard canvas. WRAITH captures the canvas every 5 seconds → Gemini Vision analyzes what the student is working on → observations indexed in memory. Right sidebar shows WRAITH's live observations + chat.
+- `/teacher` — **Teacher view**: real-time feed of WRAITH's observations across the session. Quick prompts + Ask WRAITH to understand where students are struggling.
+- WRAITH detects confusion signals (repeated attempts, crossed-out work, stuck patterns) and surfaces them in both views.
+- Ask any question — no context needed. WRAITH answers as a patient tutor who's been watching the whole time.
 
 ## User preferences
 

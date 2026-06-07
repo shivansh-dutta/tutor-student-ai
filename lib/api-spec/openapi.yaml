@@ -98,7 +98,11 @@ components:
       properties:
         image:
           type: string
-          description: Base64-encoded JPEG image data
+          description: Base64-encoded image data
+        mimeType:
+          type: string
+          description: MIME type of the image
+          default: "image/jpeg"
 
     Snapshot:
       type: object

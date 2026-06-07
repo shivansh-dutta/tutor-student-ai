@@ -10,8 +10,10 @@ export interface HealthStatus {
 }
 
 export interface ScreenshotInput {
-  /** Base64-encoded JPEG image data */
+  /** Base64-encoded image data */
   image: string;
+  /** MIME type of the image */
+  mimeType?: string;
 }
 
 export interface Snapshot {
